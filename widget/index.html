@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; }
+  .root {
+    font-family: var(--kimi-font-sans);
+    padding-block-start: var(--kimi-space-4);
+    padding-inline: var(--kimi-space-4);
+    padding-block-end: var(--kimi-space-4);
+    width: 100%;
+    box-sizing: border-box;
+    color: var(--kimi-color-text-primary);
+  }
+  button, input, select, textarea { font: inherit; }
+
+  .header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--kimi-space-3); flex-wrap: wrap; }
+  .title { font-size: 17px; font-weight: 500; }
+  .date { font-size: 12px; color: var(--kimi-color-text-tertiary); font-variant-numeric: tabular-nums; }
+
+  .tabs { margin-block-start: var(--kimi-space-3); }
+
+  .list { display: flex; flex-direction: column; gap: var(--kimi-space-2); margin-block-start: var(--kimi-space-3); }
+
+  .card {
+    border: 0.5px solid var(--kimi-color-border);
+    border-radius: var(--kimi-radius-input);
+    padding: var(--kimi-space-3);
+    cursor: pointer;
+    transition: background var(--t-fast) var(--ease-out);
+  }
+  .card:hover { background: color-mix(in srgb, var(--kimi-color-text-primary) 4%, transparent); }
+
+  .card-head { display: flex; align-items: flex-start; gap: var(--kimi-space-2); }
+  .idx {
+    flex: none;
+    font-size: 12px;
+    color: var(--kimi-color-text-tertiary);
+    font-variant-numeric: tabular-nums;
+    line-height: 22px;
+    width: 20px;
+  }
+  .card-title { font-size: 14px; font-weight: 500; line-height: 22px; flex: 1; }
+  .card-meta { font-size: 12px; color: var(--kimi-color-text-tertiary); margin-block-start: 2px; padding-inline-start: 28px; }
+
+  .detail { display: none; padding-inline-start: 28px; margin-block-start: var(--kimi-space-2); }
+  .card.open .detail { display: block; }
+  .detail p { font-size: 14px; line-height: 22px; color: var(--kimi-color-text-secondary); margin: 0 0 var(--kimi-space-2); }
+  .detail .label { font-size: 12px; color: var(--kimi-color-text-tertiary); }
+  .detail a {
+    color: var(--kimi-color-text-primary);
+    font-size: 12px;
+    text-decoration: none;
+    border-bottom: 1px solid var(--kimi-color-text-quaternary);
+  }
+  .hl { margin: 0; padding-inline-start: 28px; font-size: 14px; line-height: 22px; color: var(--kimi-color-text-secondary); }
+  .hl li { margin-block-end: 2px; }
+
+  .empty {
+    margin-block-start: var(--kimi-space-5);
+    text-align: center;
+    color: var(--kimi-color-text-tertiary);
+    font-size: 14px;
+    line-height: 24px;
+  }
+  .empty .big { font-size: 17px; color: var(--kimi-color-text-secondary); font-weight: 500; }
+  .footer { margin-block-start: var(--kimi-space-4); font-size: 12px; color: var(--kimi-color-text-quaternary); }
+</style>
+</head>
+<body>
+<div class="root">
+  <div class="header">
+    <div class="title">长程 Coding 前沿日报</div>
+    <div class="date" id="date"></div>
+  </div>
+  <div class="tabs">
+    <div class="kimi-segmented" role="tablist" aria-label="板块">
+      <button class="kimi-chip" role="tab" data-tab="frontier" aria-selected="true">最新前沿</button>
+      <button class="kimi-chip" role="tab" data-tab="essentials" aria-selected="false">基础必读</button>
+      <button class="kimi-chip" role="tab" data-tab="releases" aria-selected="false">新发版模型</button>
+    </div>
+  </div>
+  <div class="list" id="list"></div>
+  <div class="footer" id="footer"></div>
+</div>
+
+<script>
+(function () {
+  var state = { tab: "frontier", data: null };
+  var listEl = document.getElementById("list");
+  var dateEl = document.getElementById("date");
+  var footerEl = document.getElementById("footer");
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function link(url) {
+    if (!url) return "";
+    return '<a class="src-link" href="' + esc(url) + '" data-url="' + esc(url) + '" target="_blank" rel="noopener noreferrer">查看原文</a>';
+  }
+
+  function meta(parts) {
+    var t = parts.filter(Boolean).join(" · ");
+    return t ? '<div class="card-meta">' + esc(t) + "</div>" : "";
+  }
+
+  function card(i, title, metaHtml, detailHtml) {
+    return '<div class="card" data-i="' + i + '">' +
+      '<div class="card-head"><div class="idx">' + String(i + 1).padStart(2, "0") + "</div>" +
+      '<div class="card-title">' + esc(title) + "</div></div>" +
+      metaHtml +
+      '<div class="detail">' + detailHtml + "</div></div>";
+  }
+
+  function renderFrontier(items) {
+    if (!items || !items.length) return '<div class="empty">本期暂无新内容</div>';
+    return items.map(function (it, i) {
+      var detail =
+        "<p>" + esc(it.summary || "") + "</p>" +
+        (it.relevance ? '<p><span class="label">为什么相关：</span>' + esc(it.relevance) + "</p>" : "") +
+        link(it.url);
+      return card(i, it.title, meta([it.source, it.published]), detail);
+    }).join("");
+  }
+
+  function renderEssentials(items) {
+    if (!items || !items.length) return '<div class="empty">本期暂无</div>';
+    return items.map(function (it, i) {
+      var detail =
+        "<p>" + esc(it.insight || "") + "</p>" +
+        (it.prerequisite ? '<p><span class="label">前置阅读：</span>' + esc(it.prerequisite) + "</p>" : "") +
+        link(it.url);
+      return card(i, it.title, meta([it.published]), detail);
+    }).join("");
+  }
+
+  function renderReleases(items) {
+    if (!items || !items.length) return '<div class="empty">本期无新发版模型</div>';
+    return items.map(function (it, i) {
+      var hl = (it.highlights || []).map(function (h) { return "<li>" + esc(h) + "</li>"; }).join("");
+      var detail =
+        (hl ? '<ul class="hl">' + hl + "</ul>" : "") +
+        (it.focus ? '<p style="margin-block-start:8px"><span class="label">主要发力点：</span>' + esc(it.focus) + "</p>" : "") +
+        link(it.url);
+      return card(i, it.name, meta([it.org, it.published]), detail);
+    }).join("");
+  }
+
+  function render() {
+    var d = state.data;
+    if (!d) {
+      dateEl.textContent = "";
+      listEl.innerHTML = '<div class="empty"><div class="big">首期简报生成中</div>每天早上 9:00 自动更新，首期将在下一次运行后出现在这里。</div>';
+      footerEl.textContent = "";
+      return;
+    }
+    dateEl.textContent = (d.date || "") + (d.coverage ? " · " + d.coverage : "");
+    if (state.tab === "frontier") listEl.innerHTML = renderFrontier(d.frontier);
+    else if (state.tab === "essentials") listEl.innerHTML = renderEssentials(d.essentials);
+    else listEl.innerHTML = renderReleases(d.releases);
+    footerEl.textContent = "每天早上 9:00 自动更新 · 完整归档见 briefing/ 目录";
+  }
+
+  document.querySelectorAll("[data-tab]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      state.tab = btn.getAttribute("data-tab");
+      document.querySelectorAll("[data-tab]").forEach(function (b) {
+        b.setAttribute("aria-selected", b === btn ? "true" : "false");
+      });
+      render();
+    });
+  });
+
+  listEl.addEventListener("click", function (e) {
+    var a = e.target.closest(".src-link");
+    if (a) {
+      e.preventDefault();
+      e.stopPropagation();
+      var cvs = window.DaimonCanvas;
+      var url = a.getAttribute("data-url");
+      if (cvs && typeof cvs.openLink === "function") {
+        cvs.openLink(url); // 宿主原生打开，绕过 iframe 沙箱限制
+      } else if (host && host.emit) {
+        host.emit("open_link", { url: url }); // 兜底：交由宿主处理
+      } else {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+      return;
+    }
+    var c = e.target.closest(".card");
+    if (c) c.classList.toggle("open");
+  });
+
+  render();
+
+  var host = window.DaimonWidget;
+  if (host && typeof host.onDataChange === "function") {
+    host.onDataChange(function (data) {
+      if (data && data.main) { state.data = data.main; render(); }
+    });
+  }
+})();
+</script>
+</body>
+</html>
